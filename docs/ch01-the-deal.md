@@ -154,26 +154,17 @@ add_executable(mini-os-tests ${TEST_SRC} ${CORE_SRC})
 the repo.)
 
 The first `Kernel` can do almost nothing, and we want to see it do it
-cleanly: print a banner, announce it is up, power off. Notice what that
-implies: a skeleton like this needs *no options at all*. So why does
-`src/kernel.h` have a seven-field `Options` struct? Because you are
-reading the *finished* class — the one after 23 chapters — and this book
-quotes the code that actually ships in the repo. So read it as a map of
-the build, not a list to memorize: every field is a knob a later chapter
-earns, and none of them has to mean anything to you yet. In
-`src/kernel.h`:
+cleanly: print a banner, announce it is up, power off. A skeleton like
+this needs almost no options — but one earns its keep today, because you
+will soon run this binary under tests, and a test that asserts on the
+console does not want a banner in the middle of its expected output. So
+`Options` starts with exactly one field, in `src/kernel.h`:
 
 ```cpp
 class Kernel {
 public:
     struct Options {
-        std::string disk_path = "disk/disk.img";
-        ConsoleSink* sink = nullptr;      // null -> host terminal
-        bool hw_threads = true;           // real timer + keyboard threads
-        std::vector<std::string> input;   // pre-injected script lines (tests)
-        std::string input_file;           // typed-in script (demo mode)
-        u64 max_ticks = 0;                // watchdog, 0 = off
-        bool quiet = false;
+        bool quiet = false;          // suppress the banner
     };
 
     explicit Kernel(Options opt);
@@ -184,45 +175,15 @@ public:
 };
 ```
 
-> **Design decision.** One `Kernel`, three ways to drive it. The same
-> class runs (a) *interactively* — a human at your terminal, (b) as a
-> *demo* — a script file "typed" into the console line by line, and
-> (c) as a *test* — lines injected up front, output captured, no wall
-> clock. The alternative was three classes (or three binaries), but then
-> the three versions of the OS drift apart, and a bug fixed in one can
-> survive in the others. Instead the differences are *data* — fields in
-> `Options` — and each one exists for exactly one reason:
->
-> - `disk_path` — the OS's disk is a host file (Chapter 15). A path, not
->   a constant, so a test can boot on a fresh throwaway image and never
->   touch the repo's disk (Chapter 21).
-> - `sink` — where kernel output goes. `nullptr` means the host
->   terminal; a test hands the kernel an in-memory sink and reads back
->   everything the OS printed (Chapter 21). The kernel never calls
->   `printf` itself — every byte goes through the sink, and that is
->   what makes capture possible.
-> - `hw_threads` — when true, host threads drive the machine: a timer
->   that injects a tick every 10 ms and a keyboard that pumps your
->   keys (Chapter 4). A test sets it false and drives ticks and keys
->   itself — no wall clock anywhere, which is what makes the tests
->   deterministic (Chapter 21).
-> - `input` — the script lines a test injects into the console's input
->   ring (Chapter 6) all at once, then marks input done: a test is a
->   scripted session, and nothing else (Chapter 21).
-> - `input_file` — the demo's `--script`: a host thread "types" the
->   file line by line (120 ms apart) so you can *watch* the OS work
->   instead of typing it yourself.
-> - `max_ticks` — the watchdog (Chapter 4): the run loop runs until
->   halt, and a bug — a deadlock, a process that never blocks — would
->   otherwise spin your machine forever. A ceiling makes the kernel
->   power itself off with a note instead. `0` = off.
-> - `quiet` — suppress the banner so a test's captured output starts at
->   the first interesting line.
->
-> Also notice what is *not* in the struct: no memory, no process table,
-> no filesystem, no network. Those are not boot knobs; they are the
-> kernel's *members*, and they are exactly what this skeleton grows.
-> `Options` stays this size for the rest of the book.
+And here is the rule for the rest of the book: **the struct grows, and a
+field arrives only in the chapter that needs it.** When the run loop
+arrives (Chapter 4), the struct gains the driver knobs — `hw_threads`,
+`max_ticks`, the output `sink`, and the two scripted-input fields. When
+the filesystem arrives (Chapter 15), it gains `disk_path`, the address of
+the host file that is the OS's disk. By the end the struct has seven
+fields, every one of them earned in the chapter where its reason becomes
+obvious; the `src/kernel.h` you read at the end of the book is this
+skeleton's struct with those arrivals appended.
 
 And the first, almost embarrassing `boot`/`run` pair in `src/kernel.cpp`:
 
@@ -253,7 +214,7 @@ every C program:
 ```cpp
 int main(int argc, char** argv) {
     Kernel::Options opt;
-    // parse --disk / --script / --ticks / --quiet ...
+    // parse --quiet ... (later chapters earn the other flags)
     Kernel k(opt);
     if (k.boot() != 0) return 1;
     k.run();
@@ -317,9 +278,10 @@ That final line — `mini-os:/$` — is where this book is heading.
   simulation is and is not.
 
 > **Your move.** Before we go on, run the binary with `--quiet` and without
-> it, and with a bogus option. Note how `main` turns arguments into
-> `Kernel::Options` — and notice that this struct never changes again in
-> this book: what the chapters add are *members* (the subsystems), never
-> options.
+> it, and with a bogus option (it is rejected — `main` parses only the
+> flags that exist so far). Note how `main` turns arguments into
+> `Kernel::Options`, and keep the rule in mind: the struct will *grow* as
+> the build does — Chapter 4 adds the driver knobs, Chapter 15 the disk —
+> and every field arrives with its reason.
 
 Next: [Chapter 2 — Design the machine](ch02-the-machine.html).

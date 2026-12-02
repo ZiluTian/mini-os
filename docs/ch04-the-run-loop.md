@@ -53,6 +53,21 @@ void Kernel::inject_tick() {
   `inject_key("x")`, `inject_key("\n")`, …
 - `halt()` (our "power button") pushes a `HALT` event.
 
+And here the `Options` struct grows for the first time. The skeleton
+needed nothing; the run loop has to know *who drives the machine*:
+
+```cpp
+    struct Options {
+        bool quiet = false;
+        bool hw_threads = true;      // new: real timer + keyboard threads
+    };
+```
+
+`hw_threads` answers that question in one bit: true in interactive mode
+(a person, via the real host threads above), false in test mode (the
+harness, deterministically). Every "interactive vs. test" branch in this
+OS is on this one flag.
+
 In **test mode** (`hw_threads = false`) there are no host threads at all; the
 test harness calls `inject_tick()` and `inject_key()` from the test. That is
 why the tests are bit-for-bit reproducible: *nothing runs on its own
@@ -124,6 +139,23 @@ here**, not in the networking code: a `ping` that blocks for a reply parks
 in `BLK_PING` with `block_key = tick at send`; after 200 ticks (2 s) the
 kernel wakes it with `-E_TIMEDOUT`. The networking chapter (18) builds the
 rest; this is the kernel's share.
+
+The last lines of `on_tick` are new, and they bring the next option:
+
+```cpp
+    struct Options {
+        bool quiet = false;
+        bool hw_threads = true;
+        u64 max_ticks = 0;           // new: watchdog, 0 = off
+    };
+```
+
+`max_ticks` is a *watchdog*. The run loop runs until `halt()`, and a bug
+— a deadlock, a task that never blocks and never finishes — would
+otherwise spin the host forever. With a ceiling, the kernel powers itself
+off with a note instead. `0` = off (interactive mode); the test suite
+always sets one (Chapter 21) — it is the difference between a test that
+*hangs* and one that *fails in three seconds and tells you where*.
 
 `on_key` is where the keyboard becomes a *terminal*, not a device. Two
 special bytes get meaning at the kernel level:
@@ -215,6 +247,21 @@ void Kernel::kprint(const char* fmt, ...) {
 caller, like `kprint("[ 0.001] mounted root filesystem (%s)\n", img.c_str())`.
 The number is `tick_/1000.0` formatted to three decimals — the "seconds
 since boot" you see in the boot log.)
+
+The struct grows with the seam:
+
+```cpp
+    struct Options {
+        bool quiet = false;
+        bool hw_threads = true;
+        u64 max_ticks = 0;
+        ConsoleSink* sink = nullptr;   // new: null -> host terminal
+    };
+```
+
+A `nullptr` sink means "host terminal" (the kernel builds a `HostSink`
+for itself); a test hands in a `MemSink` and asserts on `sink.buf`
+afterwards — the "what it said" window of Chapter 21.
 
 ## The ready queues
 
@@ -680,8 +727,31 @@ and puts it in `init->co`. The shell's first `read_line` will block the
 task in the run loop, and the *typing* that follows is where the machine
 comes alive.
 
-`boot()` finishes by starting the host threads (timer, keyboard) if
-`hw_threads` is set, and by wiring the scripted/demo input:
+Before the last piece of `boot()`: a machine that can be *driven* needs
+a way to say *who the user is* when no person is at the keyboard. Two
+more fields join `Options`:
+
+```cpp
+    struct Options {
+        bool quiet = false;
+        bool hw_threads = true;
+        u64 max_ticks = 0;
+        ConsoleSink* sink = nullptr;
+        std::vector<std::string> input;   // new: script lines (tests)
+        std::string input_file;           // new: typed-in script (demo)
+    };
+```
+
+- `input` — lines the kernel injects into the console's input ring
+  (Chapter 6) *before the first tick*, then marks input done: the whole
+  session, in hand. This is how a test drives the shell (Chapter 21).
+- `input_file` — a file a host thread *types* line by line (120 ms
+  apart), so a demo watches the OS work instead of a person typing: the
+  `--script` flag, used by `scripts\demo.ps1`.
+
+`boot()` then starts the host threads (timer, keyboard) if
+`hw_threads` is set — unless there is scripted input, in which case no
+keyboard thread is needed — and wires that input:
 
 ```cpp
     if (opt.hw_threads) {

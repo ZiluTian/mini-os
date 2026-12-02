@@ -106,6 +106,29 @@ accounting, and it is what makes the filesystem *testable* (a test can
 `flush` to a temp file, reopen it, and verify the bytes) without a real
 disk.
 
+And the kernel has to know *which* file that disk is. The `Options`
+struct grows one last time:
+
+```cpp
+    struct Options {
+        bool quiet = false;
+        bool hw_threads = true;
+        u64 max_ticks = 0;
+        ConsoleSink* sink = nullptr;
+        std::vector<std::string> input;
+        std::string input_file;
+        std::string disk_path = "disk/disk.img";   // new: the host file
+    };
+```
+
+A path (and the `--disk` flag on the command line), not a constant: a
+test can boot on a *fresh throwaway image* — or on `"ram"`, no file at
+all (below) — and never touch the repository's `disk/disk.img`
+(Chapter 21). At boot, if the file is not a valid image yet, the kernel
+`mkfs`-es it (the `mini-os mkfs` command does the same thing by hand).
+With this field, `Options` is complete: seven fields, each earned in the
+chapter where its reason became obvious.
+
 ## `mkfs`: formatting an image
 
 `UnixFs::format` creates a fresh filesystem (the `mini-os mkfs` command, and
