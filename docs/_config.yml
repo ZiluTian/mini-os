@@ -1,4 +1,5 @@
 # Jekyll config for the GitHub Pages site (source: docs/ on branch main).
+# Pages deploy: main /docs, "legacy" Jekyll build (set up in repo Settings).
 # The book's markdown is plain (no front matter); the defaults below give
 # every page the book layout, and pretty permalinks render ch01-the-deal.md
 # as ch01-the-deal.html — matching the rewritten internal links.
