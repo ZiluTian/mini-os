@@ -155,10 +155,12 @@ the repo.)
 
 The first `Kernel` can do almost nothing, and we want to see it do it
 cleanly: print a banner, announce it is up, power off. A skeleton like
-this needs almost no options — but one earns its keep today, because you
-will soon run this binary under tests, and a test that asserts on the
-console does not want a banner in the middle of its expected output. So
-`Options` starts with exactly one field, in `src/kernel.h`:
+this needs almost no options — but one earns its keep today: `quiet`.
+Your first exercise (at the end of this chapter) runs the binary with
+and without it, and the test suite (Chapter 21) will need it too — a
+test that asserts on the console does not want a banner in the middle of
+its expected output. So `Options` starts with exactly one field, in
+`src/kernel.h`:
 
 ```cpp
 class Kernel {
