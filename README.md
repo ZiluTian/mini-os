@@ -28,6 +28,20 @@ Processes are C++20 coroutines: a "syscall" is a `co_await`, and the kernel
 is the only thing that ever resumes a process. See [DESIGN.md](DESIGN.md)
 for the full architecture.
 
+## The book
+
+This repository is the build you follow along with in **["How to Write
+Your Own OS"](book/README.md)** — a book that builds this exact operating
+system chapter by chapter, from the first context switch to HTTP over a
+virtual ethernet, from the *designer's* point of view. If you are new to
+operating systems, start there: every design decision in `src/` is argued
+in a chapter, and every pitfall the build hit (three of which only the
+test suite caught) is written up with its symptom, forensics, and fix.
+
+The book lives in [`book/`](book/README.md): 23 chapters in six parts
+(skeleton, memory, processes, I/O, network, the rest), plus appendices for
+the syscall table, the wire formats, and the on-disk filesystem format.
+
 ## Building
 
 Requires CMake and the Visual Studio 2022 (v143) C++ toolchain on x64.
@@ -141,6 +155,7 @@ src/                  kernel + userland
   main.cpp            host entry point (boot, mkfs, --script, ...)
 tests/                42 tests + the Booted-kernel harness
 scripts/              demo.ps1, run-tests.ps1, demo-script.txt
+book/                 "How to Write Your Own OS" — the 23-chapter book
 disk/                 disk images (created on first run)
 build/                CMake output
 ```
