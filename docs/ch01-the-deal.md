@@ -195,6 +195,18 @@ private:
 };
 ```
 
+> **C++ note.** Two language habits in that block. `#pragma once` tells the
+> compiler "count this header at most once per file": without it, two
+> headers that both include `kernel.h` would declare `class Kernel` twice,
+> and the compiler would reject the second. And the header/implementation
+> split: `kernel.h` holds the *declarations* (names, types, signatures —
+> what the class looks like), `kernel.cpp` holds the *definitions* (bodies
+> — what the methods do). Each `.cpp` compiles on its own; the linker joins
+> declarations to definitions. And the `explicit` on the constructor: it
+> forbids the compiler from *implicitly* building a `Kernel` out of an
+> `Options` wherever it feels one is wanted — you must write
+> `Kernel k(opt);` out in the open.
+
 And here is the rule for the rest of the book: **the struct grows, and a
 field arrives only in the chapter that needs it.** When the run loop
 arrives (Chapter 4), the struct gains the driver knobs — `hw_threads`,
@@ -259,6 +271,19 @@ printing function — every byte the OS will ever print funnels through it.
 Today it writes straight to `stdout`; when the output `sink` arrives
 (Chapter 4), that body ends at `sink->write` instead, and nothing else in
 the kernel has to change.
+
+> **C++ note.** The `...` in `kprint` is C's *variadic argument* — "a
+> format string, then any number of arguments of any type", the same deal
+> as `printf`. The compiler does not pass them as ordinary parameters; the
+> `va_list ap; va_start(ap, fmt); ... va_end(ap);` block is the machinery
+> for walking them one at a time in the order they were passed, and
+> `std::vsnprintf` (the `v` is for variadic) is the `snprintf` that
+> consumes them. Read the constructor the same way: `Kernel::Kernel(Options
+> o) : opt(std::move(o)) {}` — the `: opt(...)` clause is a *member
+> initializer list*, which initializes members from the argument **before**
+> the body `{}` runs; and `std::move(o)` says "o is going out of scope
+> anyway — take what it holds instead of copying it". You will see
+> `std::move` all over this book; it is how C++ transfers ownership cheaply.
 
 The host entry point, `src/main.cpp`, turns arguments into an `Options`,
 then boots:

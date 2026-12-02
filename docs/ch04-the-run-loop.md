@@ -186,6 +186,22 @@ void Kernel::service_irqs() {
 }
 ```
 
+> **C++ note.** Three host-language pieces work in that block — and they
+> are the only locks in the whole OS, because the *host* is multithreaded
+> and the inbox is the one data structure shared between the host's
+> threads and the main thread. (The kernel's own structures need none: as
+> Chapter 1 established, the kernel is the only driver, and a host thread
+> never touches the task table.) `std::mutex` + `std::lock_guard`: the
+> guard locks the mutex when it is constructed and unlocks it on the way
+> out of scope — even on an early `return` — so a lock can never leak. A
+> `std::condition_variable` is a "wait until poked" object: `irq_cv_.
+> wait_for(g, 5 ms)` atomically *releases* `irq_mu_` and sleeps the calling
+> thread until `notify_all()` pokes it (or the 5 ms elapse). Why not just
+> poll a flag in a loop? A race: you check the inbox, it is empty, you go
+> to sleep — and an event lands *during* the sleep, so nothing ever wakes
+> you. The condition variable closes exactly that gap: the check and the
+> sleep happen as one atomic step under the mutex.
+
 ## The Task: task.h arrives
 
 Before the clock or the queues can do anything, they need something to act
@@ -224,6 +240,12 @@ enum Errno : int {
     E_TIMEDOUT = 110, E_CONNREFUSED = 111, E_NOTCONN = 113
 };
 ```
+
+> **C++ note.** `enum TaskState : int` — the `: int` is the enum's
+> *storage type*; without it the compiler picks (usually `int`, but not
+> guaranteed, and `char` is a legal choice). We pin it to `int` so the
+> state values are plain integers everywhere: the same width in the struct,
+> in a `switch`, and in a debug print.
 
 And the new file, `src/task.h` — the coroutine machinery first (the loop is
 about to `resume()` coroutines, so the handle and the promise have to
@@ -308,6 +330,40 @@ struct Task {
     bool live() const { return state != TASK_DEAD && state != TASK_ZOMBIE; }
 };
 ```
+
+> **C++ note.** The coroutine machinery, line by line. When the compiler
+> sees `TaskCo init_program(Task*) { ... co_return ...; }`, it rewrites that
+> function into two things: a *promise object* (a `TaskPromise`, the block
+> you just wrote) and a *frame* — a heap allocation holding the promise, the
+> function's local variables, and exactly where execution paused. The call
+> itself does **not** start the function: it builds the frame, runs the
+> code up to the first suspension point, and hands you a **handle**
+> (`coroutine_handle<TaskPromise>`) — a ticket that says "this frame;
+> resume it here." `TaskCo` is our wrapper around that ticket, and the
+> `using promise_type = TaskPromise;` line is how the compiler knows which
+> promise to build for every function that returns a `TaskCo`. The
+> promise's special members are hooks the compiler calls at fixed moments:
+>
+> - `get_return_object()` — at frame creation; returns what the coroutine
+>   call returns (here: the `TaskCo` handle itself).
+> - `initial_suspend()` — "pause right after the frame is built?"
+>   `suspend_always` says yes: a program is *built, not started*, and the
+>   kernel's first `resume()` is what runs its first line.
+> - `final_suspend()` — "what happens at `co_return`?" `suspend_always`
+>   says the frame *parks* there: the handle reports `done() == true`, but
+>   the frame — locals and the `ret` value included — is still alive. That
+>   is why the run loop can read `d.promise().ret` after the resume, and
+>   why the frame is freed only by `task_terminate`'s `destroy()`.
+> - `return_value(v)` — where the `co_return` expression lands (in `ret`).
+> - `unhandled_exception()` — the crash hook: an exception escaping the
+>   frame aborts the host, which for an OS is the right answer.
+>
+> On the handle itself: `resume()` continues from the last suspension
+> point; `done()` means "reached final_suspend"; `if (t->co)` works because
+> of the `explicit operator bool()` (converts to a bool only in a
+> conditional, never implicitly elsewhere); and `noexcept` on the suspend
+> functions is a contract with the compiler — "these cannot throw" — which
+> it uses to generate cheaper code.
 
 Two things to notice. `initial_suspend` is `suspend_always`: a program's
 coroutine is *built, not started* — the kernel's first `resume()` is what
@@ -491,6 +547,19 @@ struct MemSink : ConsoleSink {
 };
 ```
 
+> **C++ note.** The sink trio is the first *polymorphism* in the book.
+> `virtual void write(const char* s, size_t n) = 0;` makes `write` a
+> *pure virtual*: any call through a `ConsoleSink*` (the declared type of
+> the kernel's `sink` member) dispatches at run time to the *derived*
+> class's `write`, based on the object actually pointed at — that dispatch
+> is the **vtable**, a hidden table of function pointers the compiler
+> builds for each class with virtuals. The `= 0` also means "you cannot
+> construct a `ConsoleSink`": it is a contract (the interface a sink must
+> honor), not a thing. And `override` on `HostSink::write` and
+> `MemSink::write` is a compiler check that you really are overriding —
+> without it, a typo in the signature would silently declare a brand-new
+> function.
+
 Interactive mode uses a `HostSink` (writes to `stdout`); every test uses a
 `MemSink`, and asserts on `sink.buf` after the boot. `kprint` is the kernel's
 only printing function — everything the OS says goes through it — so the
@@ -644,6 +713,16 @@ starting at 1 (PID 0 is reserved and unused — `ppid = 0` means "no parent").
 PIDs are never reused until the slot is fully dead: the `while` loop skips
 over live *and zombie* slots, which is what keeps `kill(pid)` from ever
 hitting a process that merely looks free.
+
+> **C++ note.** `std::unique_ptr<Task>` — "exactly one owner; it owns
+> exclusively." When the `unique_ptr` dies (goes out of scope, is
+> `reset()`, or the vector shrinks), it `delete`s its `Task`. That is the
+> entire memory model of the task table: the kernel owns every task, and a
+> task's death is just "someone stopped pointing at it." And
+> `std::make_unique<Task>()` is the safe factory: the old spelling
+> `std::unique_ptr<Task>(new Task())` can be mis-parsed as a function
+> declaration, and would leak the allocation if an exception fired between
+> the `new` and the assignment. `make_unique` cannot do either wrong.
 
 > **Design decision. Zombies hold their PID.** A finished process whose
 > parent has not `waitpid`'d yet stays in `TASK_ZOMBIE` and keeps its slot.
@@ -954,6 +1033,16 @@ function — same first lines, new tail):
 }
 ```
 
+> **C++ note.** The `[this]() { ... }` is a *lambda* — an unnamed function
+> object — and the `[this]` **capture** list says "close over the address
+> of *this* `Kernel`": inside, `running_`, `halted_`, and `inject_tick()`
+> refer to this kernel's members. `std::thread t = std::thread(lambda);`
+> starts a real host thread running that lambda. These threads are the
+> "hardware" of the simulation: the host's thread runtime plays the role
+> the machine's interrupt controller would. Notice what they do *not* do —
+> they only push events into the inbox. The kernel's own code stays
+> single-threaded, which is exactly why the task table never needs a lock.
+
 (Chapters 7–17 fill the boot log between `[ 0.000]` and `[ 0.004]` — the
 physical memory, the filesystem, the network; the line for each subsystem
 lands with the subsystem.)
@@ -1000,6 +1089,12 @@ void Kernel::interactive_keyboard() {
 #endif
 }
 ```
+
+> **C++ note.** `#ifdef _WIN32 ... #else ... #endif` is the *preprocessor*:
+> before the compiler sees the file, one of the two branches is physically
+> deleted. Same source, both platforms, each with its own body — the one
+> place in this OS that needs it (the test suite gets the same treatment in
+> Chapter 21).
 
 > **Map: the boot tail in final form.** Read, do not type — it wires the
 > console's standard files, execs the shell, and starts the scripted-input

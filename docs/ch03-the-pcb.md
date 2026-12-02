@@ -17,13 +17,14 @@ process, in one place.
 
 One warning before the tour, because you will want to try it: this struct
 is a *map*, not a build step. Two of its member types do not exist yet —
-`TaskCo` (Chapter 5) and `PageTable` (Chapter 8) — and a struct cannot
+`TaskCo` (Chapter 4) and `PageTable` (Chapter 8) — and a struct cannot
 compile until the types of its embedded members do. (`File` appears only as
 a pointer, so `task.h` gets by with a forward declaration, `struct File;`,
 until Chapter 14.) So read the whole struct now and annotate the fields as
-you meet them; `task.h` itself is written in Chapter 5, starting with the
-coroutine machinery that lives above the struct, and it first compiles once
-`PageTable` lands in Chapter 8.
+you meet them. `task.h` itself is written in Chapter 4 — the coroutine
+machinery plus a staged `Task` that compiles on its own — and the
+address-space members (`pt`, `heap_brk`) join it when `PageTable` lands in
+Chapter 8.
 
 ## Identity and scheduling
 
@@ -211,7 +212,7 @@ whole OS work. It is the smallest block but the most load-bearing:
     s64 sc_a[4] = {0, 0, 0, 0};
 ```
 
-You do not need to fully understand these yet — Chapter 4 and 5 do — but
+You do not need to fully understand these yet — Chapters 4–6 do — but
 you need the *shape*:
 
 - `co` — the process's **top-level program** coroutine (the `sh_entry`,

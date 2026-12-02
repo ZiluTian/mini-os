@@ -52,6 +52,14 @@ constexpr u32  STACK_TOP = 0x04000000;      // stack grows down from here
 constexpr u32  STACK_FLOOR = 0x03C00000;    // 4 MB stack window
 ```
 
+> **C++ note.** `using u8 = uint8_t;` is a *type alias*: from that line on,
+> `u8` and `uint8_t` name the same type and the compiler treats them as
+> interchangeable. `<cstdint>` supplies the exact-width types — the same
+> width on every platform, unlike `int`, whose size the compiler is free to
+> pick. And `constexpr` means *compile-time constant*: the value is folded
+> into the code wherever it is used — no storage, no load; the name is a
+> compile-time alias for the number.
+
 The rest of the file grows on schedule:
 
 | block | arrives in |

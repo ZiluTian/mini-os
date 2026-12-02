@@ -132,6 +132,11 @@ Appendices: [**A** — the syscall table](appendix-a-syscalls.md) ·
 
 > **Run it.** …a command, and the output you should see.
 
+> **C++ note.** …a language feature you may not have seen yet — variadic
+> arguments, `std::condition_variable`, the innards of a coroutine —
+> explained just-in-time, at the first use. Enough to read this chapter's
+> code; the deep dive, if there is one, comes later.
+
 ---
 
 *Chapters live in this directory: `ch01-…` through `ch23-…`, then
