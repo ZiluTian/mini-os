@@ -10,6 +10,11 @@ the smallest file in the repo and the one you will reread most often.
 ## Integers, first
 
 ```cpp
+// types.h - fundamental types and machine constants for Mini-OS
+#pragma once
+#include <cstdint>
+#include <cstddef>
+
 using u8   = uint8_t;
 using u16  = uint16_t;
 using u32  = uint32_t;

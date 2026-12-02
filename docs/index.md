@@ -1,4 +1,4 @@
-# How to Write Your Own OS
+# Build your own OS
 
 *A hands-on build of a working operating system in C++20 — from your first
 context switch to HTTP over a virtual ethernet.*
