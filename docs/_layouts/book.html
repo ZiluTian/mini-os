@@ -90,19 +90,28 @@
 
     {% comment %} reading-order pager (the book is flat: index, ch01..ch23, appendix-a/b/c) {% endcomment %}
     {% assign order = "index.md|ch01-the-deal.md|ch02-the-machine.md|ch03-the-pcb.md|ch04-the-run-loop.md|ch05-the-syscall-trap.md|ch06-the-console-and-blocking.md|ch07-physical-memory.md|ch08-the-mmu.md|ch09-the-kernel-heap.md|ch10-copy-on-write.md|ch11-fork.md|ch12-exec.md|ch13-wait-and-signals.md|ch14-the-vfs.md|ch15-the-filesystem.md|ch16-the-shell.md|ch17-the-wire.md|ch18-ping-and-udp.md|ch19-tcp.md|ch20-sockets-httpd-wget.md|ch21-testing-an-os.md|ch22-your-own-program.md|ch23-from-simulation-to-silicon.md|appendix-a-syscalls.md|appendix-b-wire-formats.md|appendix-c-disk-format.md" | split: "|" %}
-    {% assign idx = -1 %}
+    {% assign prev_link = "" %}
+    {% assign next_link = "" %}
+    {% assign last = "" %}
+    {% assign found = false %}
     {% for f in order %}
-      {% if page.path == f %}{% assign idx = forloop.index0 %}{% break %}
+      {% if found %}
+        {% assign next_link = f %}
+        {% break %}
+      {% endif %}
+      {% if f == page.path %}
+        {% assign prev_link = last %}
+        {% assign found = true %}
+      {% endif %}
+      {% assign last = f %}
     {% endfor %}
-    {% if idx >= 0 %}
+    {% if found %}
       <nav class="pager">
-        {% if idx > 0 %}
-          {% assign prev = idx | minus: 1 %}
-          <a href="{{ order[prev] | remove: '.md' | append: '.html' }}"><span class="dir">← Previous</span></a>
+        {% if prev_link != "" %}
+          <a href="{{ prev_link | remove: '.md' | append: '.html' }}"><span class="dir">← Previous</span></a>
         {% else %}<span></span>{% endif %}
-        {% if idx < order.size | minus: 1 %}
-          {% assign nxt = idx | plus: 1 %}
-          <a class="next" href="{{ order[nxt] | remove: '.md' | append: '.html' }}"><span class="dir">Next →</span></a>
+        {% if next_link != "" %}
+          <a class="next" href="{{ next_link | remove: '.md' | append: '.html' }}"><span class="dir">Next →</span></a>
         {% endif %}
       </nav>
     {% endif %}
