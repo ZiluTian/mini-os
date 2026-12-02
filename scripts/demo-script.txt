@@ -1,0 +1,28 @@
+help
+echo --- filesystem ---
+ls /
+echo hello from the shell > /tmp/hello.txt
+cat /tmp/hello.txt
+echo second line >> /tmp/hello.txt
+cat /tmp/hello.txt
+mkdir /tmp/depot
+mv /tmp/hello.txt /tmp/depot/greeting.txt
+ls /tmp/depot
+echo --- processes ---
+ps
+stress 4
+echo --- memory ---
+mallbench
+meminfo
+echo --- system ---
+uname
+date
+echo --- networking ---
+ping 192.168.1.2
+udpecho
+httpd 8080 &
+sleep 200
+wget http://127.0.0.1:8080/
+netstat
+jobs
+exit

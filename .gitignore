@@ -1,0 +1,10 @@
+# build output (CMake / MSBuild)
+build/
+
+# runtime artifacts: disk images + logs
+disk/
+*.log
+
+# one-off compiler probes (not part of the project)
+*.obj
+*.i
