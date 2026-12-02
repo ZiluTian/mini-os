@@ -11,7 +11,10 @@ markdown: kramdown
 kramdown:
   input: GFM
   syntax_highlighter: rouge
-permalink: pretty
+# Explicit file permalinks: ch01-the-deal.md -> /ch01-the-deal.html
+# ("pretty" would strip .html and serve /ch01-the-deal/index.html instead —
+# which does not match the book's rewritten internal links.)
+permalink: /:path.html
 defaults:
   - scope:
       path: ""
