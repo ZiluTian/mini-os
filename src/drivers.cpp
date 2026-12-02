@@ -6,6 +6,8 @@
 
 #ifdef _WIN32
 #include <conio.h>
+#else
+#include <iostream>   // std::cin for the non-Windows fallback below
 #endif
 
 void Kernel::interactive_keyboard() {
