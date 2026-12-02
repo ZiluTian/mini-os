@@ -53,19 +53,33 @@ You will need:
 
 ## How to use this book
 
-The repo is the build you are following along with.
+The repo is the build you are following along with. Clone it, then build
+with the generator your platform has — the book shows both:
+
+*Windows (Visual Studio generator):*
 
 ```bat
 git clone https://github.com/ZiluTian/mini-os.git
 cd mini-os
-cmake -B build -G "Visual Studio 17 2022" -A x64     (or your CMake generator)
+cmake -B build -G "Visual Studio 17 2022" -A x64
 cmake --build build --config Release -- /m
+```
+
+*Ubuntu (Unix Makefiles generator, gcc or clang):*
+
+```
+git clone https://github.com/ZiluTian/mini-os.git
+cd mini-os
+cmake -B build -G "Unix Makefiles"
+cmake --build build
 ```
 
 Two executables come out of the build:
 
-- `build\Release\mini-os.exe` — the operating system itself;
-- `build\Release\mini-os-tests.exe` — the test suite.
+- `build\Release\mini-os.exe` (Windows) / `build/mini-os` (Linux) — the
+  operating system itself;
+- `build\Release\mini-os-tests.exe` (Windows) / `build/mini-os-tests`
+  (Linux) — the test suite.
 
 **Keep a terminal open.** Chapters frequently say *run this*, and the output
 is part of the lesson. `scripts\demo.ps1` boots the OS on a scripted session

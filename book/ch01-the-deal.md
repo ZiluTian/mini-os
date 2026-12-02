@@ -136,8 +136,8 @@ mini-os/
   scripts/      demo + test runners
 ```
 
-`CMakeLists.txt` builds two executables — the OS and its test suite — from
-the same sources:
+`CMakeLists.txt` builds the OS (and, from Chapter 21 on, its test suite)
+from the same sources — on Windows or Linux:
 
 ```cmake
 cmake_minimum_required(VERSION 3.20)
@@ -145,13 +145,23 @@ project(mini-os CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-# ...
+
+if(MSVC)
+  add_compile_options(/W4 /permissive- /EHsc /utf-8)
+else()
+  add_compile_options(-Wall -Wextra)
+endif()
+
+file(GLOB CORE_SRC CONFIGURE_DEPENDS src/*.cpp)
+list(FILTER CORE_SRC EXCLUDE REGEX "src/main\\.cpp$")
+
 add_executable(mini-os src/main.cpp ${CORE_SRC})
-add_executable(mini-os-tests ${TEST_SRC} ${CORE_SRC})
+target_include_directories(mini-os PRIVATE src)
 ```
 
-(`CORE_SRC` is everything in `src/` except `main.cpp`; the full file is in
-the repo.)
+(`CORE_SRC` is everything in `src/` except `main.cpp`. The repo's full
+file also builds `mini-os-tests` — Chapter 21 adds that target, with the
+`tests/` directory, to the same sources.)
 
 The first `Kernel` can do almost nothing, and we want to see it do it
 cleanly: print a banner, announce it is up, power off. A skeleton like
@@ -163,6 +173,9 @@ its expected output. So `Options` starts with exactly one field, in
 `src/kernel.h`:
 
 ```cpp
+// kernel.h - the Kernel
+#pragma once
+
 class Kernel {
 public:
     struct Options {
@@ -172,8 +185,13 @@ public:
     explicit Kernel(Options opt);
     int  boot();        // 0 on success
     void run();         // main loop until halt
-    void halt();
+    void halt();        // request power-off
     void kprint(const char* fmt, ...);
+
+    Options opt;        // the boot options, as passed by main()
+
+private:
+    bool halted_ = false;           // set by halt(); the run loop checks it
 };
 ```
 
@@ -187,14 +205,24 @@ fields, every one of them earned in the chapter where its reason becomes
 obvious; the `src/kernel.h` you read at the end of the book is this
 skeleton's struct with those arrivals appended.
 
-And the first, almost embarrassing `boot`/`run` pair in `src/kernel.cpp`:
+And the first, almost embarrassing `src/kernel.cpp` — a `boot`/`run` pair,
+plus the constructor, `halt`, and a `kprint` that will outlive the whole
+build:
 
 ```cpp
+// kernel.cpp - the Kernel: for now, a banner and a power-off
+#include "kernel.h"
+#include <cstdarg>
+#include <cstdio>
+#include <utility>
+
 static const char* BANNER =
 "      .===============================.\n"
 "      |        M I N I - O S          |\n"
 "      |  C++20 kernel, 100 Hz tick    |\n"
 "      '==============================='\n";
+
+Kernel::Kernel(Options o) : opt(std::move(o)) {}
 
 int Kernel::boot() {
     if (!opt.quiet) kprint(BANNER);
@@ -208,15 +236,50 @@ void Kernel::run() {
     kprint("\n[ shutdown ] 0 process(es) still alive at power-off, memory: 0 MB used\n");
     kprint("bye.\n");
 }
+
+void Kernel::halt() {
+    halted_ = true;
+}
+
+void Kernel::kprint(const char* fmt, ...) {
+    char buf[512];
+    va_list ap;
+    va_start(ap, fmt);
+    int n = std::vsnprintf(buf, sizeof buf, fmt, ap);
+    va_end(ap);
+    if (n > 0) {
+        std::fwrite(buf, 1, (size_t)n, stdout);
+        std::fflush(stdout);
+    }
+}
 ```
 
-The host entry point, `src/main.cpp`, is a stub you will recognize from
-every C program:
+One function in there earns its keep: `kprint` is the kernel's *only*
+printing function — every byte the OS will ever print funnels through it.
+Today it writes straight to `stdout`; when the output `sink` arrives
+(Chapter 4), that body ends at `sink->write` instead, and nothing else in
+the kernel has to change.
+
+The host entry point, `src/main.cpp`, turns arguments into an `Options`,
+then boots:
 
 ```cpp
+// main.cpp - host entry point
+#include "kernel.h"
+#include <cstdio>
+#include <string>
+
 int main(int argc, char** argv) {
     Kernel::Options opt;
-    // parse --quiet ... (later chapters earn the other flags)
+    for (int i = 1; i < argc; i++) {
+        std::string a = argv[i];
+        if (a == "--quiet") opt.quiet = true;
+        else {
+            std::printf("mini-os: unknown option '%s'\n", a.c_str());
+            std::printf("usage: mini-os [--quiet]\n");
+            return 1;
+        }
+    }
     Kernel k(opt);
     if (k.boot() != 0) return 1;
     k.run();
@@ -224,12 +287,29 @@ int main(int argc, char** argv) {
 }
 ```
 
-> **Run it.**
+(Later chapters earn the other flags — `--disk`, `--script`, `--ticks` —
+one new branch in that loop each; the loop shape never changes.)
+
+> **Run it.** Build it with the generator your platform has, then run the
+> binary it produces:
+>
+> *Windows (Visual Studio generator):*
+>
 > ```bat
 > cmake -B build -G "Visual Studio 17 2022" -A x64
 > cmake --build build --config Release -- /m
 > build\Release\mini-os.exe
 > ```
+>
+> *Ubuntu (Unix Makefiles generator):*
+>
+> ```
+> cmake -B build -G "Unix Makefiles"
+> cmake --build build
+> ./build/mini-os
+> ```
+>
+> Both print the same thing:
 > ```
 >       .===============================.
 >       |        M I N I - O S          |

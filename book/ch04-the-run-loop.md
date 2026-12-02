@@ -230,11 +230,13 @@ struct MemSink : ConsoleSink {
 
 Interactive mode uses a `HostSink` (writes to `stdout`); every test uses a
 `MemSink`, and asserts on `sink.buf` after the boot. `kprint` is the kernel's
-only printing function — everything the OS says goes through it:
+only printing function — everything the OS says goes through it — so the
+seam rewires exactly one function. Chapter 1's `kprint` formatted its
+argument and wrote straight to `stdout`; it now ends at `sink->write`:
 
 ```cpp
 void Kernel::kprint(const char* fmt, ...) {
-    char buf[1024];
+    char buf[512];
     std::va_list ap; va_start(ap, fmt);
     int n = std::vsnprintf(buf, sizeof buf, fmt, ap);
     va_end(ap);
@@ -242,6 +244,10 @@ void Kernel::kprint(const char* fmt, ...) {
     sink->write(buf, n);
 }
 ```
+
+(`HostSink::write` is literally what the old body did — `fwrite` +
+`fflush` — so interactive mode is byte-for-byte unchanged; only the
+*destination* is now an object.)
 
 (No timestamps in the buffer: `[ 0.001]`-style prefixes are formatted by the
 caller, like `kprint("[ 0.001] mounted root filesystem (%s)\n", img.c_str())`.
@@ -261,7 +267,18 @@ The struct grows with the seam:
 
 A `nullptr` sink means "host terminal" (the kernel builds a `HostSink`
 for itself); a test hands in a `MemSink` and asserts on `sink.buf`
-afterwards — the "what it said" window of Chapter 21.
+afterwards — the "what it said" window of Chapter 21. The class gains
+the members to match:
+
+```cpp
+private:
+    std::unique_ptr<ConsoleSink> owned_sink;   // the kernel's own HostSink
+    ConsoleSink* sink;                        // where every write goes
+```
+
+The constructor picks which one is live: `opt.sink` if a test passed one
+in, otherwise it builds a `HostSink` into `owned_sink` (so it outlives
+the pointer) — and `sink` is the one name the rest of the kernel uses.
 
 ## The ready queues
 

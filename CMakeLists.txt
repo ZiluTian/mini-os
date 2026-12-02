@@ -8,7 +8,11 @@ if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release)
 endif()
 
-add_compile_options(/W4 /permissive- /EHsc /utf-8)
+if(MSVC)
+  add_compile_options(/W4 /permissive- /EHsc /utf-8)
+else()
+  add_compile_options(-Wall -Wextra)
+endif()
 
 # kernel + userland sources (everything except the OS entry point)
 file(GLOB CORE_SRC CONFIGURE_DEPENDS src/*.cpp)
