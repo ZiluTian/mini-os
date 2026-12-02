@@ -25,7 +25,7 @@ constexpr u32  TEXT_MAX  = 0x00800000;
 constexpr u32  HEAP_LO   = 0x01000000;      // brk heap grows up
 constexpr u32  HEAP_MAX  = 0x02000000;      // 16 MB max heap
 constexpr u32  STACK_TOP = 0x04000000;      // stack grows down from here
-constexpr u32  STACK_FLOOR = 0x03C00000;    // 2 MB stack window
+constexpr u32  STACK_FLOOR = 0x03C00000;    // 4 MB stack window
 
 constexpr int  MAXFD     = 32;              // open files per process
 constexpr int  NPRIORITY = 16;              // priority levels 0..15 (15 = highest)

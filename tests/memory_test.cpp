@@ -143,7 +143,7 @@ TEST(page_table_map_and_clone) {
 TEST(page_table_multiple_regions) {
     PhysMem phys;
     PageTable pt;
-    // map one page in three different 4 MB regions
+    // map one page in three different parts of the address space
     va_t addrs[3] = { HEAP_LO, HEAP_LO + 2u * 1024 * 1024 + PAGE, TEXT_LO };
     int pfns[3] = {0, 0, 0};
     for (int i = 0; i < 3; i++) {

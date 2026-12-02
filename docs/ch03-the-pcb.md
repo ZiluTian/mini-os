@@ -42,7 +42,8 @@ struct Task {
 
 - `pid` / `ppid` — the process ID and its parent's. PIDs are assigned by
   the kernel (Chapter 4) and are what `kill`, `waitpid`, `ps` speak of.
-- `state` — the TaskState from Chapter 2. The run loop reads it constantly;
+- `state` — a `TaskState`; Chapter 2 drew the machine, Chapter 4 writes
+  the enum into `types.h`. The run loop reads it constantly;
   the device drivers *write* it (a blocked read sets `TASK_BLOCKED`).
 - `prio` — one of 16 priority levels. The shell's children start at 10;
   `nice` moves a task between queues (Chapter 13's `sc_nice`).

@@ -7,7 +7,19 @@ them is a **design decision**, and each one constrains everything that
 follows. This chapter is those decisions, written down in `src/types.h` —
 the smallest file in the repo and the one you will reread most often.
 
-## Integers, first
+## What you will write in this chapter
+
+One file: `src/types.h` — and only its *core*: the exact-size integers,
+the address type, and the machine's geometry. The final file also holds
+the page-table flag bits, the 47 syscall numbers, the errnos, the signal
+list, and the scheduling constants, but each of those blocks arrives in
+the chapter whose code first uses it — the same rule as `Options` in
+Chapter 1: a line of code shows up where its reason becomes obvious. What
+follows is the *design* of those deferred blocks, so their names mean
+something when they arrive; you will not type them yet.
+
+As of the end of this chapter, `types.h` compiles on its own and contains
+exactly what the next two chapters need:
 
 ```cpp
 // types.h - fundamental types and machine constants for Mini-OS
@@ -25,7 +37,35 @@ using s32  = int32_t;
 using s64  = int64_t;
 
 using va_t = u32;   // virtual address (32-bit user address space)
+
+// simulated machine geometry
+constexpr u32  PAGE      = 4096;            // page size
+constexpr int  NPAGES    = 8192;            // 32 MB of physical frames
+constexpr u32  PHYS_BYTES= NPAGES * PAGE;
+
+// per-process user address space (32-bit, 4 GB)
+constexpr u32  TEXT_LO   = 0x00400000;      // program text/rodata (read-only, shared)
+constexpr u32  TEXT_MAX  = 0x00800000;
+constexpr u32  HEAP_LO   = 0x01000000;      // brk heap grows up
+constexpr u32  HEAP_MAX  = 0x02000000;      // 16 MB max heap
+constexpr u32  STACK_TOP = 0x04000000;      // stack grows down from here
+constexpr u32  STACK_FLOOR = 0x03C00000;    // 4 MB stack window
 ```
+
+The rest of the file grows on schedule:
+
+| block | arrives in |
+| --- | --- |
+| `TaskState`, `BlockReason` — the state machine below, as enums | [Chapter 4](ch04-the-run-loop.html) |
+| `QUANTA`, `NPRIORITY` — the scheduler's slice and 16 priority levels | [Chapter 4](ch04-the-run-loop.html) |
+| `SResult`, `SC_BLOCKED` — the syscall result, and the "still waiting" sentinel | [Chapter 4](ch04-the-run-loop.html) |
+| `Sysnum` — the 47 syscall numbers, the ABI | [Chapter 5](ch05-the-syscall-trap.html) |
+| `Errno` — the numbers behind the negative-errno convention | [Chapter 5](ch05-the-syscall-trap.html) |
+| `PTE_PRESENT`, `PTE_WRITE`, `PTE_USER`, `PTE_COW` — page-table flag bits | [Chapter 8](ch08-the-mmu.html) |
+| `Sig`, `NSIG` — the signal numbers | [Chapter 13](ch13-wait-and-signals.html) |
+| `MAXFD` — the width of the file-descriptor table | [Chapter 14](ch14-the-vfs.html) |
+
+## Integers, first
 
 An OS lives in a world of exact byte counts, so "int whose size depends on
 the platform" is not acceptable: `u32` is a 32-bit unsigned integer, *full
@@ -38,7 +78,8 @@ stop*. And `va_t = u32` is the first big decision:
 > address space a two-level 10/10/12 table can cover, and two levels is
 > small enough to hold in your head: one loop to find the directory, one to
 > find the page table entry. 4 GB is also plenty for what our programs do
-> (16 MB of heap, 2 MB of stack). We are deliberately *not* simulating
+> (16 MB of heap, a 4 MB data window, 4 MB of stack). We are deliberately
+> *not* simulating
 > `void*`-sized pointers: every virtual address in this OS fits in a `u32`,
 > and you can watch them all on screen.
 
@@ -51,32 +92,19 @@ picture; it appears in every memory chapter.
  4 GB
   |
 0x04000000  ┌─────────────────────────┐   stack grows DOWN from here
-            │   stack (2 MB window)   │   STACK_TOP = 0x04000000
+            │   stack (4 MB window)   │   STACK_TOP = 0x04000000
 0x03C00000  ├─────────────────────────┤   STACK_FLOOR = 0x03C00000
-            │   (reserved)            │
-0x03000000  ├─────────────────────────┤   data/scratch window (2 MB)
-            │   data (mmap'd)         │
-0x02000000  ├─────────────────────────┤
-0x01000000  ├─────────────────────────┤   HEAP_LO: brk heap grows UP
-            │   heap (16 MB max)      │   HEAP_MAX  = 0x02000000
-0x00800000  ├─────────────────────────┤
-0x00400000  ├─────────────────────────┤   TEXT_LO: program text,
-            │   text/rodata           │   read-only, shared (TextPool)
-            ├─────────────────────────┤
- 0x00000000 └─────────────────────────┘  (unmapped; NULL)
-```
-
-```cpp
-constexpr u32  PAGE      = 4096;             // page size
-constexpr int  NPAGES    = 8192;             // 32 MB of physical frames
-constexpr u32  PHYS_BYTES= NPAGES * PAGE;
-
-constexpr u32  TEXT_LO   = 0x00400000;       // program text/rodata (read-only, shared)
-constexpr u32  TEXT_MAX  = 0x00800000;
-constexpr u32  HEAP_LO   = 0x01000000;       // brk heap grows up
-constexpr u32  HEAP_MAX  = 0x02000000;       // 16 MB max heap
-constexpr u32  STACK_TOP = 0x04000000;       // stack grows down from here
-constexpr u32  STACK_FLOOR = 0x03C00000;     // 2 MB stack window
+            │   data (4 MB)           │   scratch window: demand-mapped
+0x03000000  ├─────────────────────────┤   on first touch
+            │   (reserved, unmapped)  │
+0x02000000  ├─────────────────────────┤   HEAP_MAX
+            │   heap (16 MB max)      │   brk heap grows UP
+0x01000000  ├─────────────────────────┤   HEAP_LO
+            │   (reserved, unmapped)  │
+0x00800000  ├─────────────────────────┤   TEXT_MAX
+            │   text/rodata (4 MB)    │   read-only, shared (TextPool)
+0x00400000  ├─────────────────────────┤   TEXT_LO
+  0x00000000 └─────────────────────────┘  (unmapped; NULL)
 ```
 
 Walk through the design logic, because it is the same logic a real OS
@@ -94,13 +122,18 @@ kernel uses:
   ceiling: the whole machine only has 32 MB of physical RAM, and we want a
   single misbehaving process to be able to *hit the wall*, not to quietly
   starve the kernel.
-- **Stack at the top, growing down.** It lives in its own 2 MB window so a
-  stack overflow can never collide with the heap — the two grow toward
-  each other, and the gap between them is reserved, unmapped address space
-  that faults if either side overruns. (Our programs do not actually push
-  a C stack — coroutines carry their own frames on the host heap — but the
-  *address-space discipline* of a stack window is part of the machine, and
-  `ps` will show you the pages each process "owns.")
+- **Stack at the top, growing down.** It lives in its own 4 MB window so a
+  stack overflow can never collide with anything: below it sit the data
+  window and a reserved, unmapped gap down to the heap, and an overrun
+  faults instead of silently clobbering. (Our programs do not actually
+  push a C stack — coroutines carry their own frames on the host heap —
+  but the *address-space discipline* of a stack window is part of the
+  machine, and `ps` will show you the pages each process "owns.")
+- **The data window: a second writable pool.** Any touch of
+  `0x03000000–0x03C00000` demand-maps a fresh zeroed page, exactly as the
+  heap does — a second pool of writable frames, separate from the brk
+  heap, for a program's scratch data (Chapter 8 shows the fault path that
+  makes both pools work).
 - **`PAGE = 4096`.** The real x86 page size. Our page tables are built to
   this exact number (the 12-bit offset in Chapter 8), so nothing else in
   the book is a multiple of 4096 by accident.
@@ -112,77 +145,7 @@ kernel uses:
 > fits on one line, and a whole-OS "out of memory" is reachable from a
 > `mallbench` test in microseconds of host time.
 
-## The PTE flag bits
-
-A page-table entry (Chapter 8) needs a few status bits. We define them now,
-in `types.h`, because the memory subsystem and the syscall layer both use
-them:
-
-```cpp
-// PTE flag bits
-constexpr u32 PTE_PRESENT = 1u << 0;   // a frame is mapped here
-constexpr u32 PTE_WRITE   = 1u << 1;   // writes allowed
-constexpr u32 PTE_USER    = 1u << 2;   // user-level access (vs kernel-only)
-constexpr u32 PTE_COW     = 1u << 3;   // copy-on-write: shared until first write
-```
-
-`PTE_COW` deserves a preview: after `fork`, parent and child share physical
-frames. A shared page is marked COW; the first *write* through the MMU
-triggers a copy (Chapter 10). Real hardware does exactly this, and it is
-the reason `fork` is cheap.
-
-## Scheduling constants
-
-```cpp
-constexpr int  MAXFD     = 32;              // open files per process
-constexpr int  NPRIORITY = 16;              // priority levels 0..15 (15 = highest)
-constexpr int  QUANTA    = 8;               // scheduler slice (kernel entries per quantum)
-constexpr int  NSIG      = 32;
-```
-
-- `MAXFD` — a process has a fixed 32-slot file-descriptor table (Chapter 14).
-  `open` hands out the lowest free slot; `dup2` copies a slot. 32 is the
-  same order of magnitude as a real `OPEN_MAX` on a small embedded system,
-  and it makes "out of file descriptors" a *testable* event, not a myth.
-- `NPRIORITY` — 16 priority levels, 15 highest. The scheduler keeps one FIFO
-  queue per level (Chapter 4); 16 is enough for `nice` to have room in both
-  directions.
-- `QUANTA` — a task may make **8 kernel entries** (one entry = run from
-  resume until the next `co_await` or termination) before the scheduler may
-  rotate it off. That is our quantum. We count *kernel entries*, not
-  instructions, because in a coroutine OS "how long did it run" is
-  meaningless except in terms of how far it got between traps.
-- `NSIG` — 32 signals, matching the Unix numbering in the next block.
-
-## The signals
-
-We copy the classic set and numbers (you will recognize `SIGKILL = 9`,
-`SIGSEGV = 11`, `SIGPIPE = 13`):
-
-```cpp
-enum Sig : int {
-    SIGHUP = 1, SIGINT = 2, SIGQUIT = 3, SIGILL = 4, SIGTRAP = 5,
-    SIGIOT = 6, SIGBUS = 7, SIGFPE = 8, SIGKILL = 9, SIGUSR1 = 10,
-    SIGSEGV = 11, SIGUSR2 = 12, SIGPIPE = 13, SIGALRM = 14, SIGTERM = 15,
-    SIGCHLD = 17, SIGCONT = 18, SIGSTOP = 19, SIGTSTP = 20,
-};
-```
-
-Signals are "async events directed at a process": the terminal's Ctrl+C
-sends `SIGINT` to the foreground job, a parent kernel sends `SIGCHLD` when a
-child dies, `SIGPIPE` fires when you write to a pipe whose reader is gone.
-Chapter 13 builds the delivery machinery; for now they are just numbers.
-
 ## Process states
-
-```cpp
-enum TaskState : int {
-    TASK_NEW = 0, TASK_READY, TASK_RUNNING, TASK_BLOCKED, TASK_ZOMBIE, TASK_DEAD
-};
-```
-
-Draw this state machine and keep it pinned to your wall — every process
-chapter is a walk on it:
 
 ```
                 fork
@@ -200,12 +163,15 @@ chapter is a walk on it:
                 |                 with no          | waitpid (parent)    |
                 |                 result yet)      |                     |
                 +---------------------------------+---------------------+
-                                                     ^ waitpid collect
-                                                     |
-                                              +------+-----+
-                                              |  DEAD    |   (slot reclaimable)
-                                              +----------+
+                                                      ^ waitpid collect
+                                                      |
+                                               +------+-----+
+                                               |  DEAD    |   (slot reclaimable)
+                                               +----------+
 ```
+
+Draw this state machine and keep it pinned to your wall — every process
+chapter is a walk on it:
 
 - **NEW → READY** — `fork` (Chapter 11) or a wake puts a task on the ready
   queue of its priority level.
@@ -222,70 +188,75 @@ chapter is a walk on it:
   and the slot becomes reusable. If the parent is already gone, the kernel
   reaps the orphan (Chapter 13).
 
-Two derived states you will see in code: a "blocked reason" tells the
-kernel *why* a task is asleep, so that the right waker can find it later:
+The states above get their C++ forms — the `TaskState` and `BlockReason`
+enums — in [Chapter 4](ch04-the-run-loop.html), when the run loop first
+reads and writes them. `BlockReason` matters because a blocked task must
+tell the kernel *why* it is asleep (`BLK_CONSOLE`, `BLK_NAP`,
+`BLK_PING`, …), so that the right waker — the device, the timer, the
+parent process — can find it later.
 
-```cpp
-enum BlockReason : int {
-    BLK_NONE = 0, BLK_CONSOLE, BLK_PIPE_RD, BLK_PIPE_WR, BLK_WAITPID,
-    BLK_SOCKET, BLK_ACCEPT, BLK_CONNECT, BLK_NAP, BLK_ARP, BLK_PING
-};
-```
+## The rest of types.h, before you need it
 
-## The syscall numbers: the ABI
+A fast tour of the blocks the table above defers — the *why* of each, so
+the names are not strangers when they arrive:
 
-This is the contract between userland and kernel — the *application binary
-interface*. On a real OS it is "which number goes in register X, which
-argument in which register." Here it is an enum, but the discipline is the
-same: **once a number means something, it may never mean anything else.**
+**The PTE bits (Chapter 8).** Four status bits on every page-table entry:
+present, writable, user-accessible, and copy-on-write. `PTE_COW` deserves
+a preview now: after `fork`, parent and child share physical frames; a
+shared page is marked COW, and the first *write* through the MMU triggers
+a copy (Chapter 10). Real hardware does exactly this, and it is the reason
+`fork` is cheap.
 
-```cpp
-enum Sysnum : u32 {
-    SYS_READ = 1, SYS_WRITE, SYS_OPENF, SYS_CLOSE, SYS_LSEEK, SYS_PIPE, SYS_FORK,
-    SYS_EXECVE, SYS_WAITPID, SYS_EXIT, SYS_GETPID, SYS_GETPPID, SYS_KILL,
-    SYS_NICE, SYS_MMAP, SYS_MUNMAP, SYS_YIELD, SYS_NANOSLEEP, SYS_GETTIME,
-    SYS_MKDIR, SYS_RMDIR, SYS_UNLINK, SYS_RENAME, SYS_STAT, SYS_GETCWD,
-    SYS_CHDIR, SYS_READDIR, SYS_UNAME, SYS_SOCKET, SYS_BIND, SYS_LISTEN,
-    SYS_ACCEPT, SYS_CONNECT, SYS_SEND, SYS_RECV, SYS_PING, SYS_RESOLVE,
-    SYS_SIGNAL, SYS_NETINFO, SYS_PS, SYS_MEMINFO, SYS_FORKPREP,
-    SYS_SET_CHILD, SYS_DUP2, SYS_PUTSTR, SYS_COPYIN, SYS_COPYOUT,
-    SYS_MAX
-};
-```
+**The scheduling constants (Chapters 4 and 14).** `QUANTA = 8`: a task may
+make **8 kernel entries** (one entry = run from resume until the next
+`co_await` or termination) before the scheduler may rotate it off — that
+is our quantum. We count *kernel entries*, not instructions, because in a
+coroutine OS "how long did it run" is meaningless except in terms of how
+far it got between traps. `NPRIORITY = 16`: one FIFO ready queue per
+priority level (15 = highest); 16 is enough for `nice` to have room in
+both directions. `MAXFD = 32`: a fixed 32-slot file-descriptor table per
+process — the same order of magnitude as a real `OPEN_MAX` on a small
+embedded system, and it makes "out of file descriptors" a *testable*
+event, not a myth.
 
-Read that list as the *curriculum* of the book: `READ/WRITE/OPENF`
-(Ch. 6, 14), `FORK/EXECVE/WAITPID` (Ch. 11–13), `MMAP/MUNMAP` (Ch. 8),
-`MKDIR/…/RENAME` (Ch. 15), `SOCKET/…/RECV` (Ch. 20), `PING/RESOLVE`
-(Ch. 18), `SIGNAL` (Ch. 13). `PS`, `MEMINFO`, `NETINFO` are the introspection
-calls that power the `ps`/`meminfo`/`netstat` programs. The full table with
-signatures is [Appendix A](appendix-a-syscalls.html).
+**The signals (Chapter 13).** The classic Unix set, kept in their real
+numbers (`SIGKILL = 9`, `SIGSEGV = 11`, `SIGPIPE = 13`). Signals are
+"async events directed at a process": the terminal's Ctrl+C sends
+`SIGINT` to the foreground job, the kernel sends `SIGCHLD` when a child
+dies, `SIGPIPE` fires when you write to a pipe whose reader is gone.
+Chapter 13 builds the delivery machinery; until then they are just
+numbers.
 
-Note the last five: `FORKPREP`, `SET_CHILD`, `DUP2`, `PUTSTR`,
-`COPYIN/COPYOUT`. Those are our *internal* plumbing (staging fork+exec,
-registering a child policy, the memory-safety cop for pointers). A real OS
-hides equivalent machinery inside the kernel; we expose it as syscalls
-because in this OS, "kernel-internal" and "syscall" are the same box.
+**The syscall numbers (Chapter 5).** The ABI — the contract between
+userland and kernel: **once a number means something, it may never mean
+anything else.** Read the 47 names as the *curriculum* of the book:
+`READ/WRITE/OPENF` (Ch. 6, 14), `FORK/EXECVE/WAITPID` (Ch. 11–13),
+`MMAP/MUNMAP` (Ch. 8), `MKDIR/…/RENAME` (Ch. 15), `SOCKET/…/RECV`
+(Ch. 20), `PING/RESOLVE` (Ch. 18), `SIGNAL` (Ch. 13); `PS`, `MEMINFO`,
+`NETINFO` are the introspection calls that power the `ps`/`meminfo`/
+`netstat` programs. The full table with signatures is
+[Appendix A](appendix-a-syscalls.html). Note the last five — `FORKPREP`,
+`SET_CHILD`, `DUP2`, `PUTSTR`, `COPYIN/COPYOUT`: our *internal* plumbing
+(staging fork+exec, registering a child policy, the memory-safety cop for
+pointers), exposed as syscalls because in this OS, "kernel-internal" and
+"syscall" are the same box.
 
-## The error convention
+**The syscall result (Chapter 4).** `SResult` is the universal syscall
+return: a signed 64-bit primary value (byte count, fd, pid, errno…) plus
+a rarely-used pointer. `SC_BLOCKED` is the "third value" a syscall can
+return — **not success, not failure, but *still waiting***. Chapter 5
+explains what the kernel does with it.
 
-```cpp
-enum Errno : int {
-    E_OK = 0, E_PERM = 1, E_NOENT = 2, E_INTR = 4, E_IO = 5, E_NOEXEC = 8, E_BADF = 9,
-    E_NOMEM = 12, E_ACCES = 13, E_EXIST = 17, E_NOTDIR = 20, E_ISDIR = 21,
-    E_NOSPC = 28, E_ROFS = 30, E_PIPE = 32, E_NOSYS = 38, E_ADDRINUSE = 98,
-    E_TIMEDOUT = 110, E_CONNREFUSED = 111, E_NOTCONN = 113
-};
-```
-
-These are the real Unix errnos (kept in their real values — `E_NOENT = 2`,
-`E_BADF = 9` — so the code reads like the OSes you have used). And now, the
-single most important convention in this codebase:
+**The errnos (Chapter 5).** The real Unix values — `E_NOENT = 2`,
+`E_BADF = 9` — kept in their real numbers so the code reads like the OSes
+you have used. And with them, the single most important convention in
+this codebase:
 
 > **Design decision. Negative-errno returns.** Every kernel function that
 > can fail returns **0 on success and `-errno` on failure**. `open()` of a
-> missing file returns `-E_NOENT` = `-2`, not `2`. The syscall wrappers pass
-> the negative value straight through to user space, where `r.i < 0` means
-> "failed" and `-r.i` is the errno.
+> missing file returns `-E_NOENT` = `-2`, not `2`. The syscall wrappers
+> pass the negative value straight through to user space, where `r.i < 0`
+> means "failed" and `-r.i` is the errno.
 >
 > Why negative? Because `+2` is a *valid file descriptor* (fd 2 = stderr).
 > If `open` failed with `E_NOENT` but returned `+2`, user code would
@@ -294,21 +265,6 @@ single most important convention in this codebase:
 > success of a small positive value**. (We made the mistake once anyway —
 > with a double negation. See [Chapter 20](ch20-sockets-httpd-wget.html) for
 > the full horror story; it is the best bug in this book.)
-
-One sentinel lives in `task.h`, not the errnos, because it is not an error
-at all:
-
-```cpp
-// task.h
-struct SResult { s64 i; u8* p; };
-// pending-value sentinel: a blocking syscall has no result yet.
-constexpr s64 SC_BLOCKED = -32000;
-```
-
-`SResult` is the universal syscall return: a signed 64-bit primary value
-(byte count, fd, pid, errno…) plus a rarely-used pointer. `SC_BLOCKED` is
-the "third value" a syscall can return — **not success, not failure, but
-*still waiting***. Chapter 5 explains what the kernel does with it.
 
 > **Your move.**
 > 1. Draw the address map from memory, including the exact boundaries.

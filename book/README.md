@@ -85,9 +85,22 @@ Two executables come out of the build:
 is part of the lesson. `scripts\demo.ps1` boots the OS on a scripted session
 you can watch; `scripts\run-tests.ps1` builds and runs the suite.
 
-One convention: code in this book is quoted from `src/`, and elided with
-`// ...` where the full version matters less than the idea. When a chapter
-says "the full code is in `src/kernel.cpp`", it means exactly that — read it.
+**How to read the code.** The book and the repo are the same build: you
+are following along in *one* tree, and it compiles at the end of every
+chapter — the chapters are applied in order. Two kinds of snippet appear:
+
+- **A file to write.** Either a complete new file (shown in full the first
+  time you create it) or an exact diff against the file you already have —
+  "the struct grows with the seam". Apply it, and the tree still compiles.
+- **A map.** Final-state code shown early as a preview — the whole `Task`
+  struct in Chapter 3, for example, before most of its members exist.
+  Maps are labeled as such: read them, do not type them.
+
+Files grow the way `Options` grows (Chapter 1): a constant or a member
+arrives in the chapter whose code first needs it, and the chapter tells
+you which file it lands in. Code is quoted from `src/`; when a chapter
+defers a block, a later chapter writes it down — nothing is introduced
+twice, and nothing you are asked to type is missing an include.
 
 ## The construction order
 

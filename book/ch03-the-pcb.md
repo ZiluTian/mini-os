@@ -15,6 +15,16 @@ remember about this process?"* and adding a field for each answer. The
 final struct is long; that is the point — it is the whole OS's opinion of a
 process, in one place.
 
+One warning before the tour, because you will want to try it: this struct
+is a *map*, not a build step. Two of its member types do not exist yet —
+`TaskCo` (Chapter 5) and `PageTable` (Chapter 8) — and a struct cannot
+compile until the types of its embedded members do. (`File` appears only as
+a pointer, so `task.h` gets by with a forward declaration, `struct File;`,
+until Chapter 14.) So read the whole struct now and annotate the fields as
+you meet them; `task.h` itself is written in Chapter 5, starting with the
+coroutine machinery that lives above the struct, and it first compiles once
+`PageTable` lands in Chapter 8.
+
 ## Identity and scheduling
 
 ```cpp
@@ -32,7 +42,8 @@ struct Task {
 
 - `pid` / `ppid` — the process ID and its parent's. PIDs are assigned by
   the kernel (Chapter 4) and are what `kill`, `waitpid`, `ps` speak of.
-- `state` — the TaskState from Chapter 2. The run loop reads it constantly;
+- `state` — a `TaskState`; Chapter 2 drew the machine, Chapter 4 writes
+  the enum into `types.h`. The run loop reads it constantly;
   the device drivers *write* it (a blocked read sets `TASK_BLOCKED`).
 - `prio` — one of 16 priority levels. The shell's children start at 10;
   `nice` moves a task between queues (Chapter 13's `sc_nice`).
