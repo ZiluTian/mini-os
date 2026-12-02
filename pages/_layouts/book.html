@@ -4,7 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 {% if page.path == "index.md" %}<title>{{ site.title }}</title>
-{% elsif page.path contains "appendix-" %}{% assign ax = "" %}{% for part in page.path | split: "-" %}{% if forloop.index == 2 %}{% assign ax = part %}{% endif %}{% endfor %}<title>{{ site.title }} · Appendix {{ ax | upcase }}</title>
+{% elsif page.path contains "appendix-a" %}<title>{{ site.title }} · Appendix A</title>
+{% elsif page.path contains "appendix-b" %}<title>{{ site.title }} · Appendix B</title>
+{% elsif page.path contains "appendix-c" %}<title>{{ site.title }} · Appendix C</title>
 {% else %}<title>{{ site.title }} · Chapter {{ page.path | split: "-" | first | remove: "ch" | plus: 0 }}</title>{% endif %}
 <meta name="description" content="{{ site.description }}">
 <style>
