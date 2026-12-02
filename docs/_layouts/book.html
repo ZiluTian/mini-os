@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+{% if page.path == "index.md" %}<title>{{ site.title }}</title>
+{% elsif page.path contains "appendix-" %}<title>{{ site.title }} · Appendix {{ page.path | split: "-" | at: 1 | upcase }}</title>
+{% else %}<title>{{ site.title }} · Chapter {{ page.path | split: "-" | first | remove: "ch" | plus: 0 }}</title>{% endif %}
+<meta name="description" content="{{ site.description }}">
+<style>
+  :root {
+    --ink: #1a2027; --muted: #5b6775; --line: #e3e8ee; --accent: #0b62a4;
+    --code-bg: #f4f6f8; --callout-bg: #f0f6fb; --callout-line: #b9d7ec;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: #fff; color: var(--ink);
+    font: 17px/1.65 Georgia, "Times New Roman", serif;
+  }
+  .wrap { max-width: 46rem; margin: 0 auto; padding: 0 1.4rem; }
+  header.bar {
+    position: sticky; top: 0; z-index: 9; background: rgba(255,255,255,.95);
+    backdrop-filter: blur(6px); border-bottom: 1px solid var(--line);
+  }
+  .bar .wrap { display: flex; align-items: baseline; gap: 1rem; padding: .7rem 1.4rem; }
+  .bar .brand { font: 600 15px/1.2 system-ui, sans-serif; color: var(--ink); text-decoration: none; letter-spacing: .2px; }
+  .bar .brand span { color: var(--muted); font-weight: 400; }
+  .bar .repo { margin-left: auto; font: 13px/1.2 system-ui, sans-serif; color: var(--muted); text-decoration: none; }
+  .bar .repo:hover { color: var(--accent); }
+  main { padding: 2.6rem 0 3.5rem; }
+  h1, h2, h3, h4 { font: 600 1.35em/1.25 system-ui, sans-serif; letter-spacing: -.01em; }
+  h1 { font-size: 2.1rem; margin: 0 0 1.2rem; }
+  h2 { font-size: 1.45rem; margin: 2.4rem 0 .9rem; padding-top: .6rem; border-top: 1px solid var(--line); }
+  h2:first-of-type { border-top: 0; padding-top: 0; }
+  h3 { font-size: 1.15rem; margin: 1.8rem 0 .7rem; }
+  p { margin: .85rem 0; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code {
+    font: 14px/1.5 ui-monospace, "Cascadia Code", Consolas, Menlo, monospace;
+    background: var(--code-bg); padding: .12em .35em; border-radius: 4px;
+  }
+  pre {
+    background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px;
+    padding: .9rem 1rem; overflow-x: auto; font-size: 13.5px; line-height: 1.55;
+  }
+  pre code { background: none; padding: 0; }
+  table { border-collapse: collapse; width: 100%; margin: 1.1rem 0; font-size: .92em; }
+  th, td { border: 1px solid var(--line); padding: .45rem .6rem; text-align: left; vertical-align: top; }
+  th { background: var(--code-bg); font: 600 .95em system-ui, sans-serif; }
+  blockquote {
+    margin: 1.3rem 0; padding: .2rem 1.2rem; border-left: 3px solid var(--callout-line);
+    background: var(--callout-bg); border-radius: 0 8px 8px 0; color: #22384c;
+  }
+  blockquote p { margin: .7rem 0; }
+  hr { border: 0; border-top: 1px solid var(--line); margin: 2.6rem 0; }
+  ul, ol { padding-left: 1.5rem; }
+  li { margin: .3rem 0; }
+  .callout-label { font: 600 .95em system-ui, sans-serif; }
+  nav.pager { display: flex; gap: .8rem; margin-top: 3rem; }
+  nav.pager a {
+    flex: 1; border: 1px solid var(--line); border-radius: 8px; padding: .8rem 1rem;
+    font: 14px/1.4 system-ui, sans-serif; color: var(--muted); text-decoration: none;
+  }
+  nav.pager a:hover { border-color: var(--accent); color: var(--accent); }
+  nav.pager a.next { text-align: right; }
+  nav.pager .dir { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: .6px; }
+  footer { border-top: 1px solid var(--line); padding: 1.4rem 0 2.4rem; color: var(--muted); font: 13px/1.6 system-ui, sans-serif; }
+  .highlight { background: var(--code-bg); }
+  @media (prefers-color-scheme: dark) {
+    :root { --ink: #dfe5ec; --muted: #93a0af; --line: #2a333d; --accent: #5aa9dc;
+            --code-bg: #20272e; --callout-bg: #1d2731; --callout-line: #2f4a61; }
+    body { background: #14181d; color: var(--ink); }
+    header.bar { background: rgba(20,24,29,.92); }
+    pre, .highlight { background: #1c2229; }
+  }
+</style>
+</head>
+<body>
+<header class="bar">
+  <div class="wrap">
+    <a class="brand" href="index.html">How to Write Your Own OS <span>· a build in C++20</span></a>
+    <a class="repo" href="https://github.com/ZiluTian/mini-os">github / ZiluTian/mini-os</a>
+  </div>
+</header>
+<main>
+  <div class="wrap">
+    {{ content }}
+
+    {% comment %} reading-order pager (the book is flat: index, ch01..ch23, appendix-a/b/c) {% endcomment %}
+    {% assign order = "index.md|ch01-the-deal.md|ch02-the-machine.md|ch03-the-pcb.md|ch04-the-run-loop.md|ch05-the-syscall-trap.md|ch06-the-console-and-blocking.md|ch07-physical-memory.md|ch08-the-mmu.md|ch09-the-kernel-heap.md|ch10-copy-on-write.md|ch11-fork.md|ch12-exec.md|ch13-wait-and-signals.md|ch14-the-vfs.md|ch15-the-filesystem.md|ch16-the-shell.md|ch17-the-wire.md|ch18-ping-and-udp.md|ch19-tcp.md|ch20-sockets-httpd-wget.md|ch21-testing-an-os.md|ch22-your-own-program.md|ch23-from-simulation-to-silicon.md|appendix-a-syscalls.md|appendix-b-wire-formats.md|appendix-c-disk-format.md" | split: "|" %}
+    {% assign idx = -1 %}
+    {% for f in order %}
+      {% if page.path == f %}{% assign idx = forloop.index0 %}{% break %}
+    {% endfor %}
+    {% if idx >= 0 %}
+      <nav class="pager">
+        {% if idx > 0 %}
+          {% assign prev = idx | minus: 1 %}
+          <a href="{{ order[prev] | remove: '.md' | append: '.html' }}"><span class="dir">← Previous</span></a>
+        {% else %}<span></span>{% endif %}
+        {% if idx < order.size | minus: 1 %}
+          {% assign nxt = idx | plus: 1 %}
+          <a class="next" href="{{ order[nxt] | remove: '.md' | append: '.html' }}"><span class="dir">Next →</span></a>
+        {% endif %}
+      </nav>
+    {% endif %}
+  </div>
+</main>
+<footer>
+  <div class="wrap">
+    <p>“How to Write Your Own OS” — the book and the code are the same repository.
+    Every chapter quotes source from <a href="https://github.com/ZiluTian/mini-os/tree/main/src"><code>src/</code></a>;
+    build it with CMake and C++20, run <code>scripts\demo.ps1</code>, and follow along.</p>
+  </div>
+</footer>
+</body>
+</html>

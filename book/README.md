@@ -77,17 +77,21 @@ says "the full code is in `src/kernel.cpp`", it means exactly that — read it.
 
 ## The construction order
 
+**Start at [Chapter 1 — The deal](ch01-the-deal.md).** The construction
+order, part by part:
+
 | Part | Chapters | What you will build |
 | --- | --- | --- |
-| **I. Skeleton** | 1. The deal — 2. The machine — 3. The PCB — 4. The run loop — 5. The syscall trap — 6. The console & blocking | an empty machine, the first process, the kernel loop, the trap, a blocking console |
-| **II. Memory** | 7. Physical memory — 8. The MMU — 9. The kernel heap — 10. Copy-on-write | 32 MB of RAM, page tables, `mmap`/`munmap`, COW fork, shared text |
-| **III. Processes** | 11. fork — 12. exec — 13. wait & signals | fork/exec/waitpid, zombies, SIGKILL/SIGINT/SIGCHLD |
-| **IV. I/O** | 14. The VFS — 15. The filesystem — 16. The shell | vtables, pipes, a Unix-style disk format, `/tmp`, `/bin/sh` |
-| **V. Network** | 17. The wire — 18. Ping & UDP — 19. TCP — 20. Sockets, httpd, wget | ethernet, ARP, IP, ICMP, UDP, TCP, an HTTP server and client |
-| **VI. The rest** | 21. Testing an OS — 22. Your own program — 23. From simulation to silicon | the 42-test suite, the three real bugs, writing a new program, the honest limits of the simulation |
+| **I. Skeleton** | [1. The deal](ch01-the-deal.md) · [2. The machine](ch02-the-machine.md) · [3. The PCB](ch03-the-pcb.md) · [4. The run loop](ch04-the-run-loop.md) · [5. The syscall trap](ch05-the-syscall-trap.md) · [6. The console & blocking](ch06-the-console-and-blocking.md) | an empty machine, the first process, the kernel loop, the trap, a blocking console |
+| **II. Memory** | [7. Physical memory](ch07-physical-memory.md) · [8. The MMU](ch08-the-mmu.md) · [9. The kernel heap](ch09-the-kernel-heap.md) · [10. Copy-on-write](ch10-copy-on-write.md) | 32 MB of RAM, page tables, `mmap`/`munmap`, COW fork, shared text |
+| **III. Processes** | [11. fork](ch11-fork.md) · [12. exec](ch12-exec.md) · [13. wait & signals](ch13-wait-and-signals.md) | fork/exec/waitpid, zombies, SIGKILL/SIGINT/SIGCHLD |
+| **IV. I/O** | [14. The VFS](ch14-the-vfs.md) · [15. The filesystem](ch15-the-filesystem.md) · [16. The shell](ch16-the-shell.md) | vtables, pipes, a Unix-style disk format, `/tmp`, `/bin/sh` |
+| **V. Network** | [17. The wire](ch17-the-wire.md) · [18. Ping & UDP](ch18-ping-and-udp.md) · [19. TCP](ch19-tcp.md) · [20. Sockets, httpd, wget](ch20-sockets-httpd-wget.md) | ethernet, ARP, IP, ICMP, UDP, TCP, an HTTP server and client |
+| **VI. The rest** | [21. Testing an OS](ch21-testing-an-os.md) · [22. Your own program](ch22-your-own-program.md) · [23. From simulation to silicon](ch23-from-simulation-to-silicon.md) | the 42-test suite, the three real bugs, writing a new program, the honest limits of the simulation |
 
-Appendices: **A** the syscall table · **B** wire formats · **C** the disk
-format.
+Appendices: [**A** — the syscall table](appendix-a-syscalls.md) ·
+[**B** — wire formats](appendix-b-wire-formats.md) ·
+[**C** — the disk format](appendix-c-disk-format.md).
 
 ## Callouts you will see
 

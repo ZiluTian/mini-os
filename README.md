@@ -42,6 +42,12 @@ The book lives in [`book/`](book/README.md): 23 chapters in six parts
 (skeleton, memory, processes, I/O, network, the rest), plus appendices for
 the syscall table, the wire formats, and the on-disk filesystem format.
 
+It is also published as a website: **[How to Write Your Own OS — the book
+online](https://ZiluTian.github.io/mini-os/)** (23 chapters + appendices,
+previous/next navigation, syntax highlighting). The site is generated from
+`book/` by `scripts\publish-pages.ps1` into `docs/`, and deployed by
+GitHub Pages from `main:/docs`.
+
 ## Building
 
 Requires CMake and the Visual Studio 2022 (v143) C++ toolchain on x64.
@@ -154,8 +160,10 @@ src/                  kernel + userland
   u.h                 userland "libc": helper coroutines over syscalls
   main.cpp            host entry point (boot, mkfs, --script, ...)
 tests/                42 tests + the Booted-kernel harness
-scripts/              demo.ps1, run-tests.ps1, demo-script.txt
-book/                 "How to Write Your Own OS" — the 23-chapter book
+scripts/              demo.ps1, run-tests.ps1, demo-script.txt, publish-pages.ps1
+book/                 "How to Write Your Own OS" — the 23-chapter book (source of truth)
+pages/                GitHub Pages site scaffolding (_config.yml, _layouts/)
+docs/                 generated Pages site (Jekyll input); regenerate with scripts\publish-pages.ps1
 disk/                 disk images (created on first run)
 build/                CMake output
 ```

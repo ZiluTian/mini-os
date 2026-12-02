@@ -1,0 +1,19 @@
+# Jekyll config for the GitHub Pages site (source: docs/ on branch main).
+# The book's markdown is plain (no front matter); the defaults below give
+# every page the book layout, and pretty permalinks render ch01-the-deal.md
+# as ch01-the-deal.html — matching the rewritten internal links.
+title: How to Write Your Own OS
+description: >
+  A hands-on build of a working operating system in C++20 — from your first
+  context switch to HTTP over a virtual ethernet.
+markdown: kramdown
+kramdown:
+  input: GFM
+  syntax_highlighter: rouge
+permalink: pretty
+defaults:
+  - scope:
+      path: ""
+      type: pages
+    values:
+      layout: book
