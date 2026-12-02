@@ -690,6 +690,9 @@ void Kernel::run() {
         ctx_sw++;
     }
     running_ = false;
+    halted_ = true;           // stop the host threads (the keyboard thread
+                              // spins on !halted_; a power-off that ends the
+                              // loop via "no live tasks" sets no HALT event)
     shutdown_all();
 }
 

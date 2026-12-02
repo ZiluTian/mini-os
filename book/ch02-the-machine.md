@@ -58,9 +58,9 @@ The rest of the file grows on schedule:
 | --- | --- |
 | `TaskState`, `BlockReason` — the state machine below, as enums | [Chapter 4](ch04-the-run-loop.md) |
 | `QUANTA`, `NPRIORITY` — the scheduler's slice and 16 priority levels | [Chapter 4](ch04-the-run-loop.md) |
+| `Errno` — the numbers behind the negative-errno convention (the tick handler already needs one: the ping timeout) | [Chapter 4](ch04-the-run-loop.md) |
 | `SResult`, `SC_BLOCKED` — the syscall result, and the "still waiting" sentinel | [Chapter 4](ch04-the-run-loop.md) |
 | `Sysnum` — the 47 syscall numbers, the ABI | [Chapter 5](ch05-the-syscall-trap.md) |
-| `Errno` — the numbers behind the negative-errno convention | [Chapter 5](ch05-the-syscall-trap.md) |
 | `PTE_PRESENT`, `PTE_WRITE`, `PTE_USER`, `PTE_COW` — page-table flag bits | [Chapter 8](ch08-the-mmu.md) |
 | `Sig`, `NSIG` — the signal numbers | [Chapter 13](ch13-wait-and-signals.md) |
 | `MAXFD` — the width of the file-descriptor table | [Chapter 14](ch14-the-vfs.md) |
@@ -247,10 +247,12 @@ a rarely-used pointer. `SC_BLOCKED` is the "third value" a syscall can
 return — **not success, not failure, but *still waiting***. Chapter 5
 explains what the kernel does with it.
 
-**The errnos (Chapter 5).** The real Unix values — `E_NOENT = 2`,
+**The errnos (Chapter 4).** The real Unix values — `E_NOENT = 2`,
 `E_BADF = 9` — kept in their real numbers so the code reads like the OSes
-you have used. And with them, the single most important convention in
-this codebase:
+you have used. They arrive early because the tick handler already returns
+one (the ping timeout, `-E_TIMEDOUT`); the syscall trap (Chapter 5) makes
+the rest of the set working. And with them, the single most important
+convention in this codebase:
 
 > **Design decision. Negative-errno returns.** Every kernel function that
 > can fail returns **0 on success and `-errno` on failure**. `open()` of a
